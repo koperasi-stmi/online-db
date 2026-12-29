@@ -51,7 +51,6 @@
     if (org) tulis(org, "bold", 11, NAVY, 6.2);
     nama.forEach((t, i) => tulis(t, "bold", nama.length > 1 ? 11.5 : 14, [0, 0, 0], i < nama.length - 1 ? 5 : 5.2));
     per.forEach(t => tulis(t.replace(/PER-/g, "Per "), "normal", 9.5, [0, 0, 0], 4.2));
-    tulis("(Disajikan dalam Rupiah)", "italic", 8.5, [90, 90, 90], 2);
     d.setDrawColor(...NAVY); d.setLineWidth(.8); d.line(12, y, w - 12, y); d.setLineWidth(.2); d.line(12, y + 1.1, w - 12, y + 1.1);
     d.setTextColor(0); d.setDrawColor(0);
     return y + 3.5;
