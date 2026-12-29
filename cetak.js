@@ -49,7 +49,7 @@
     const lebar = Object.values(kol).reduce((a, k) => a + k.cellWidth, 0), kiri = (d.internal.pageSize.getWidth() - lebar) / 2;
     d.autoTable({
       startY: y, head, body: rows, theme: "plain", margin: {left: kiri, right: kiri, top: 14, bottom: 14}, tableWidth: lebar,
-      styles: {font: "helvetica", fontSize: opt.fs || 10, textColor: 0, cellPadding: opt.pad ?? {top: 1, bottom: 1, left: 1.5, right: 1.5}, lineColor: 0, lineWidth: {left: .2, right: .2}, overflow: "linebreak"},
+      styles: {font: "helvetica", fontSize: opt.fs || 10, textColor: 0, cellPadding: opt.pad ?? {top: 1, bottom: 1, left: 1.5, right: 1.5}, lineColor: 0, lineWidth: opt.grid ? .2 : {left: .2, right: .2}, overflow: "linebreak"},
       headStyles: {fontStyle: "bold", halign: "center", valign: "middle", lineWidth: .2},
       columnStyles: kol, rowPageBreak: "avoid",
       didParseCell: h => {
@@ -201,7 +201,7 @@
       [{content: "NO\n[1]", rowSpan: 3}, "NAMA", {content: "S I M P A N A N", colSpan: 4}, "Sisa", "Jumlah", "Jumlah", "Jasa", "Jumlah", "Jasa", "Juml. Jasa", "Tunjangan", "Jumlah", "Ket."],
       ["ANGGOTA", "Pokok(Rp)", "Wajib(Rp)", "Sukarela(Rp)", "Khusus(Rp)", "Pinjam.(Rp)", "Simpan.(Rp)", "Sah. Simp.", "Simpanan", "Sah. Part.", "Partisipasi", "(SHU)(Rp)", "Akh. Th.(Rp)", "Penerimaan", "Masuk/"],
       ["[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]=[3]+..+[6]", "[9]", "[10]", "[11]", "[12]", "[13]=[10]+[12]", "[14]", "[15]=[13]+[14]", "Keluar"]],
-      rows, kol, {fs: 7.5, merah: true, pad: {top: .6, bottom: .6, left: .8, right: .8}});
+      rows, kol, {grid: true, fs: 7.5, merah: true, pad: {top: .6, bottom: .6, left: .8, right: .8}});
     tandaTangan(d, akhir - 3, D);
   }
   /* Nomor halaman daftar saham (bisa beberapa lembar) */
@@ -237,7 +237,7 @@
       const kol = {0: k(10, C), 1: k(44)}; cols.forEach((c, i) => kol[i + 2] = k(19.3, R));
       const hd = ["Neraca Awal", "Neraca Perubahan", "Neraca Percobaan", "Neraca Sisa", "Neraca Adjustment", "Neraca Rugi/Laba", "Neraca Akhir"];
       const akhir = tabel(d, y, [["No", "Nama", ...hd.map(h => ({content: h, colSpan: 2}))], ["Perk.", "Perkiraan", ...cols.map((c, i) => i % 2 ? "K" : "D")]],
-        rows, kol, {fs: 7, pad: {top: .7, bottom: .7, left: .8, right: .8}});
+        rows, kol, {grid: true, fs: 7, pad: {top: .7, bottom: .7, left: .8, right: .8}});
       tandaTangan(d, akhir - 3, D);
     }},
     kp: {nama: "Komparatif", judul: "Neraca Komparatif", o: "l", buat(d, D) {
