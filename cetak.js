@@ -19,6 +19,19 @@
     ["rl.jasa", "Rencana tahun berjalan: jasa simpan pinjam", 196141500], ["rl.peng", "Rencana tahun berjalan: pengeluaran", 151440000], ["rl.pajak", "Rencana tahun berjalan: pajak", 3500000]];
   LGRUP.push(["Rencana pengeluaran dan rugi-laba (untuk cetak; kosong = angka Excel 2026)", RENC.map(([k, l, d]) => [k, `${l} <small>(${d.toLocaleString("id-ID")})</small>`])]);
 
+  /* ---- Angka riil pengeluaran: bawaan dari sheet INPUT 2026 bagian Riil ---- */
+  const HRR = [["pembina", "HR Pembina", 150000], ["ketua", "HR Ketua", 250000], ["sek", "HR Sekretaris", 200000], ["bend", "HR Bendahara", 200000], ["pbend", "HR Pembantu Bendahara", 100000], ["pumum", "HR Pembantu Umum", 400000], ["peng1", "HR Pengawas 1", 500000], ["peng2", "HR Pengawas 2", 500000], ["kar1", "Karyawan 1", 100000], ["kar2", "Karyawan 2", 100000]];
+  const RIIL = [
+    ["rr.peserta", "Jumlah peserta (orang)", 165],
+    ["rr.rk_trans", "RAB: transport per peserta", 50000], ["rr.rk_kons", "RAB: konsumsi per peserta", 40000], ["rr.rk_adm", "RAB: administrasi/foto copy", 2000000],
+    ["rr.rat_trans", "RAT: transport per peserta", 50000], ["rr.rat_kons", "RAT: konsumsi per peserta", 40000], ["rr.rat_adm", "RAT: administrasi/foto copy", 2000000], ["rr.rat_und", "RAT: transport undangan", 500000],
+    ["rr.rapat", "Biaya rapat pengurus per bulan", 100000], ["rr.lembur", "Konsumsi lembur per bulan", 70000],
+    ...HRR.map(h => ["rr.hr_" + h[0], h[1] + " per bulan", h[2]]),
+    ["rr.thr", "THR per orang", 250000], ["rr.tat", "Tunjangan akhir tahun (total)", 25000000], ["rr.atk", "Beban ATK", 1000000],
+    ["rr.dinas", "Pembinaan Dinas Koperasi", 420000], ["rr.door_n", "Jumlah doorprize (buah)", 50], ["rr.door_h", "Harga satu doorprize", 60000],
+    ["rr.tat_peng", "Daftar saham: TAT jasa pengurus (bagian dari total TAT)", 1250000]];
+  LGRUP.push(["Riil pengeluaran (untuk cetak; kosong = angka Excel 2026)", RIIL.map(([k, l, d]) => [k, `${l} <small>(${d.toLocaleString("id-ID")})</small>`])]);
+
   /* ---- Alat bantu ---- */
   const num = v => { v = Math.round(Number(v) || 0); return !v ? "-" : v < 0 ? "(" + (-v).toLocaleString("en-US") + ")" : v.toLocaleString("en-US"); };
   const muat = src => new Promise((ok, no) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error("Gagal mengunduh pustaka PDF. Periksa sambungan internet.")); }; document.head.appendChild(s); });
@@ -43,6 +56,7 @@
         if (h.section !== "body") return;
         const r = h.row.raw;
         if (r.g) h.cell.styles.fontStyle = "bold";
+        if (opt.merah && /^\([\d,.]+\)$/.test(h.cell.text.join(""))) h.cell.styles.textColor = [200, 0, 0];
         if (r.garis) h.cell.styles.lineWidth = {left: .2, right: .2, top: .35, bottom: .35};
         if (h.row.index === rows.length - 1) h.cell.styles.lineWidth = {left: .2, right: .2, bottom: .35, top: r.garis ? .35 : 0};
       }
@@ -82,7 +96,7 @@
   function susun(y, u, I, S) {
     const c = lapHitung(I, S, u), g = x => Number(I[x]) || 0, {Z, x, r} = c, bn = BLN[u];
     const akhir = new Date(y, u + 1, 0).getDate();
-    const v = {}; RENC.forEach(([key, , def]) => v[key] = I[key] != null ? Number(I[key]) : y === 2026 ? def : 0);
+    const v = {}; [...RENC, ...RIIL].forEach(([key, , def]) => v[key] = I[key] != null ? Number(I[key]) : y === 2026 ? def : 0);
     const n = nlajur(c, g, S, u, bn, y);
     const P = {pok: g("n.pokok"), w: g("n.wajib"), k: g("n.khusus"), h: g("n.hibah"), cad: g("n.cad"), shu: g("n.shu"), kas: g("n.kas"), psp: g("n.psp"), itoko: g("n.itoko"), ptoko: g("n.ptoko"), brankas: g("n.brankas"), akum: g("n.akum"), dpend: g("n.dpend"), dsos: g("n.dsos"), suk: g("n.sukarela"), byd: g("n.byd")};
     const N = {pok: Z.pok, w: Z.w, k: Z.k, h: x.dhib, cad: x.cad, shu: c.shu, kas: c.kas, psp: Z.p, itoko: x.itoko, ptoko: x.ptoko, brankas: x.brankas, akum: x.akum, dpend: x.dpend, dsos: x.dsos, suk: Z.s, byd: x.byd};
@@ -90,36 +104,116 @@
   }
 
   /* ---- 1. Rencana pengeluaran ---- */
-  function rencanaPeng(D) {
-    const v = D.v, rows = [], p = v["rp.peserta"]; let total = 0, sub = 0;
+  function rencanaPeng(D, a = "rp") {
+    const riil = a === "rr", v = {}; Object.keys(D.v).forEach(x => { if (x.startsWith(a + ".")) v["rp." + x.slice(3)] = D.v[x]; });
+    const rows = [], p = v["rp.peserta"]; let total = 0, sub = 0;
     const grup = (no, t) => { rows.push(B([no, {content: t, colSpan: 3}, "", ""], {g: 1})); sub = 0; };
     const item = (t, sat, hrg, jml) => { jml = jml ?? sat * hrg; sub += jml; rows.push(["", t, sat == null ? "" : num(sat), hrg == null ? "" : num(hrg), num(jml), ""]); };
     const tutup = () => { total += sub; rows.push(["", "", "", "", "", num(sub)]); };
     const tunggal = (no, t, jml) => { total += jml; rows.push(B([no, t, "", "", "", num(jml)], {g: 1})); };
-    grup(1, "Beban RK & Rapat Rencana Anggaran Belanja (RAPB)");
+    grup(1, riil ? "Beban Rapat Rencana Anggaran Belanja (RAB)" : "Beban RK & Rapat Rencana Anggaran Belanja (RAPB)");
     item("• Transportasi Peserta", p, v["rp.rk_trans"]); item("• Konsumsi", p, v["rp.rk_kons"]); item("• Administrasi/Foto Copy", null, null, v["rp.rk_adm"]); tutup();
     grup(2, "Beban Rapat Anggota (RAT)");
-    item("• Transportasi Peserta", p, v["rp.rat_trans"]); item("• Konsumsi", p, v["rp.rat_kons"]); item("• Administrasi/Foto Copy", null, null, v["rp.rat_adm"]); item("• Transportasi Undangan (Dinkop+Dekopinda)", null, null, v["rp.rat_und"]); tutup();
+    item("• Transportasi Peserta", p, v["rp.rat_trans"]); item("• Konsumsi", p, v["rp.rat_kons"]); item("• Administrasi/Foto Copy", null, null, v["rp.rat_adm"]); item("• Transportasi Undangan " + (riil ? "(Dikop+Dekop)" : "(Dinkop+Dekopinda)"), null, null, v["rp.rat_und"]); tutup();
     grup(3, "Beban Rapat Pengurus");
     item("• Biaya Rapat 1 Tahun", 12, v["rp.rapat"]); item("• Konsumsi Lembur Bulanan", 12, v["rp.lembur"]); tutup();
-    grup(4, "Beban HR"); HR.forEach(h => item("• HR " + h[1], 12, v["rp.hr_" + h[0]])); tutup();
+    grup(4, "Beban HR"); (riil ? HRR : HR).forEach(h => item("• " + (riil ? "" : "HR ") + h[1], 12, v["rp.hr_" + h[0]])); tutup();
     const thr = p * v["rp.thr"]; total += thr;
     rows.push(B([5, "Beban Tunj. Hari Raya (THR)", num(p), num(v["rp.thr"]), num(thr), num(thr)], {g: 1}));
     tunggal(6, "Beban Tunj. Akhir Tahun (TAT)", v["rp.tat"]); tunggal(7, "Beban ATK", v["rp.atk"]);
     grup(8, "Beban Lain-lain");
-    item("• Pembinaan dari Dinas Koperasi dan Dekopin", null, null, v["rp.dinas"]); item("• Doorprize", v["rp.door_n"], v["rp.door_h"]); tutup();
+    item("• Pembinaan dari Dinas Koperasi" + (riil ? "" : " dan Dekopin"), null, null, v["rp.dinas"]); item("• Doorprize", v["rp.door_n"], v["rp.door_h"]); tutup();
     rows.push(B(["", {content: "JUMLAH", colSpan: 4, styles: C}, num(total)], {g: 1, garis: 1}));
     return {rows, total};
   }
 
+  function cetakPeng(d, D, a, judulnya, th, o) {
+    let y = judul(d, [judulnya, NAMA, `PER-31 DESEMBER ${th}`]);
+    y = tabel(d, y, [[{content: "No.", rowSpan: 3}, {content: "URAIAN", colSpan: 4}, "Pengeluaran"], [{content: "", rowSpan: 2}, "Satuan", "Harga", "Jumlah", "Tahun " + th], ["", "Rp", "Rp", "Rp"]],
+      rencanaPeng(D, a).rows, {0: k(10, C), 1: k(84), 2: k(15, C), 3: k(24, R), 4: k(29, R), 5: k(31, R)}, {fs: 9.5});
+    tandaTangan(d, y, {...D, tglTtd: "31 Desember " + D.y});
+    kaki(d, ["RK dan RAPB", 3], D.y);
+  }
+
+  /* ---- Daftar saham: dihitung per anggota per bulan seperti sheet ENTRY/SAHAM ---- */
+  const JENIS_S = {pokok: ["pokok", 1], wajib: ["wajib", 1], khusus: ["khusus", 1], sukarela_setor: ["sukarela", 1], sukarela_ambil: ["sukarela", -1], pinjaman_baru: ["sisa_pinjaman", 1], angsuran: ["sisa_pinjaman", -1]};
+  const SIMP = ["pokok", "wajib", "sukarela", "khusus"];
+  async function semuaBaris(q) {   // Supabase membatasi baris per permintaan
+    const hasil = [];
+    for (;;) { const {data, error} = await q().range(hasil.length, hasil.length + 999); if (error) throw new Error(error.message); if (!data.length) return hasil; hasil.push(...data); }
+  }
+  async function bacaAnggota(y) {
+    const [saldo, trx] = await Promise.all([
+      semuaBaris(() => db.from("v_saldo_anggota").select("*").eq("tahun", y).order("no_anggota")),
+      semuaBaris(() => db.from("transaksi").select("anggota_id,periode,jenis,jumlah").gte("periode", y + "-01-01").lte("periode", y + "-12-31").order("id"))]);
+    return {saldo, trx};
+  }
+  function hitungSaham(D, saldo, trx) {
+    const u = D.u, F = [...SIMP, "sisa_pinjaman"];
+    const M = new Map(saldo.map(s => [String(s.anggota_id), {no: s.no_anggota, nama: s.nama, akhir: s, m: {}, jasa: Array(12).fill(0)}]));
+    trx.forEach(t => {
+      const a = M.get(String(t.anggota_id)); if (!a) return;
+      const bl = +t.periode.slice(5, 7) - 1, n = Number(t.jumlah) || 0;
+      if (t.jenis === "jasa_pinjaman") a.jasa[bl] += n;
+      else if (JENIS_S[t.jenis]) { const [f, tanda] = JENIS_S[t.jenis]; (a.m[f] ??= Array(12).fill(0))[bl] += tanda * n; }
+    });
+    const A = [...M.values()];
+    A.forEach(a => {
+      a.awal = {}; a.kini = {}; a.bulan = Array(12).fill(0); a.i = 0; a.k = 0;
+      F.forEach(f => {   // saldo awal = saldo akhir di database dikurangi semua transaksi tahun itu
+        const gerak = a.m[f] || Array(12).fill(0); let s = (Number(a.akhir[f]) || 0) - gerak.reduce((p, q) => p + q, 0);
+        a.awal[f] = s;
+        for (let b = 0; b <= u; b++) { s += gerak[b]; if (f !== "sisa_pinjaman") a.bulan[b] += s; }
+        a.kini[f] = s;
+      });
+    });
+    for (let b = 0; b <= u; b++) {
+      const ts = A.reduce((t, a) => t + a.bulan[b], 0), tj = A.reduce((t, a) => t + a.jasa[b], 0);
+      A.forEach(a => { if (ts) a.i += a.bulan[b] / ts * 100; if (tj) a.k += a.jasa[b] / tj * 100; });
+    }
+    const si = A.reduce((t, a) => t + a.i, 0), sk = A.reduce((t, a) => t + a.k, 0), bagian = .25 * D.N.shu;
+    const tatPeng = D.v["rr.tat_peng"], tat = D.v["rr.tat"] - tatPeng;
+    A.forEach(a => {
+      const pi = si ? a.i / si : 0, pk = sk ? a.k / sk : 0;
+      a.simp = SIMP.reduce((t, f) => t + a.kini[f], 0);
+      a.j = pi * bagian; a.l = pk * bagian; a.shu = a.j + a.l; a.tat = (.45 * pi + .55 * pk) * tat; a.terima = a.shu + a.tat;
+      a.ket = a.kini.pokok <= 0 ? "Left" : a.awal.pokok === 0 ? "New" : "";
+    });
+    return {A: A.filter(a => a.simp || a.kini.sisa_pinjaman || a.i || a.k), tatPeng, si, sk};
+  }
+  function cetakSaham(d, D) {
+    if (!D.anggota) throw new Error("Data anggota belum dimuat.");
+    const H_ = hitungSaham(D, D.anggota.saldo, D.anggota.trx), A = H_.A;
+    const des = (v, n) => !v ? "-" : v.toLocaleString("en-US", {minimumFractionDigits: n, maximumFractionDigits: n});
+    const jml = f => A.reduce((t, a) => t + f(a), 0);
+    const baris = (no, nama, a, ket) => [no, nama, ...SIMP.slice(0, 2).map(f => num(a.kini[f])), num(a.kini.sukarela), num(a.kini.khusus), num(a.kini.sisa_pinjaman), num(a.simp), des(a.i, 6), num(a.j), des(a.k, 4), num(a.l), num(a.shu), num(a.tat), num(a.terima), ket];
+    const rows = A.map((a, i) => baris(i + 1, a.nama, a, a.ket));
+    rows.push(B(["", "Anggota Masuk", {content: "", colSpan: 13}, A.filter(a => a.ket === "New").length || "-"], {g: 1, garis: 1}));
+    rows.push(["", "Anggota Keluar", {content: "", colSpan: 13}, A.filter(a => a.ket === "Left").length || "-"]);
+    rows.push(["", "Jasa Pengurus", {content: "", colSpan: 11}, num(H_.tatPeng), num(H_.tatPeng), ""]);
+    const tot = {kini: {}, simp: jml(a => a.simp), i: H_.si, k: H_.sk, j: jml(a => a.j), l: jml(a => a.l), shu: jml(a => a.shu), tat: jml(a => a.tat) + H_.tatPeng, terima: jml(a => a.terima) + H_.tatPeng};
+    [...SIMP, "sisa_pinjaman"].forEach(f => tot.kini[f] = jml(a => a.kini[f]));
+    rows.push(B(baris("", "JUMLAH", tot, ""), {g: 1, garis: 1}));
+    const y = judul(d, ["DAFTAR SIMPANAN, SISA PINJAMAN, JASA SIMPANAN, JASA PARTISIPASI,", "SISA HASIL USAHA (SHU) DAN TUNJANGAN AKHIR TAHUN (TAT)", `KOPERASI SMK ISLAM 1 BLITAR ${D.per}`], 13);
+    const lebar = [9, 47, 17, 19, 21, 19, 21, 22, 19, 17, 15, 17, 22, 19, 20, 12], kol = {};
+    lebar.forEach((w, i) => kol[i] = k(w, i === 0 || i === 15 ? C : i === 1 ? {} : R));
+    const akhir = tabel(d, y, [
+      [{content: "NO\n[1]", rowSpan: 3}, "NAMA", {content: "S I M P A N A N", colSpan: 4}, "Sisa", "Jumlah", "Jumlah", "Jasa", "Jumlah", "Jasa", "Juml. Jasa", "Tunjangan", "Jumlah", "Ket."],
+      ["ANGGOTA", "Pokok(Rp)", "Wajib(Rp)", "Sukarela(Rp)", "Khusus(Rp)", "Pinjam.(Rp)", "Simpan.(Rp)", "Sah. Simp.", "Simpanan", "Sah. Part.", "Partisipasi", "(SHU)(Rp)", "Akh. Th.(Rp)", "Penerimaan", "Masuk/"],
+      ["[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]=[3]+..+[6]", "[9]", "[10]", "[11]", "[12]", "[13]=[10]+[12]", "[14]", "[15]=[13]+[14]", "Keluar"]],
+      rows, kol, {fs: 7.5, merah: true, pad: {top: .6, bottom: .6, left: .8, right: .8}});
+    tandaTangan(d, akhir - 3, D);
+  }
+  /* Nomor halaman daftar saham (bisa beberapa lembar) */
+  function cetakSahamBernomor(d, D) {
+    const awal = d.internal.getNumberOfPages();
+    cetakSaham(d, D);
+    for (let p = awal, n = 12; p <= d.internal.getNumberOfPages(); p++, n++) { d.setPage(p); kaki(d, ["Laporan", n], D.y); }
+  }
+
   const LAP = {
-    peng: {nama: "Ren. Peng", judul: "Rencana Pengeluaran", o: "p", buat(d, D) {
-      let y = judul(d, ["RENCANA PENGELUARAN", NAMA, `PER-31 DESEMBER ${D.y + 1}`]);
-      y = tabel(d, y, [[{content: "No.", rowSpan: 3}, {content: "URAIAN", colSpan: 4}, "Pengeluaran"], [{content: "", rowSpan: 2}, "Satuan", "Harga", "Jumlah", "Tahun " + (D.y + 1)], ["", "Rp", "Rp", "Rp"]],
-        rencanaPeng(D).rows, {0: k(10, C), 1: k(84), 2: k(15, C), 3: k(24, R), 4: k(29, R), 5: k(31, R)}, {fs: 9.5});
-      tandaTangan(d, y, {...D, tglTtd: "31 Desember " + D.y});
-      kaki(d, ["RK dan RAPB", 3], D.y);
-    }},
+    peng: {nama: "Ren. Peng", judul: "Rencana Pengeluaran", o: "p", buat: (d, D) => cetakPeng(d, D, "rp", "RENCANA PENGELUARAN", D.y + 1)},
+    riil: {nama: "Riil Peng", judul: "Riil Pengeluaran", o: "p", buat: (d, D) => cetakPeng(d, D, "rr", "RIIL PENGELUARAN", D.y)},
     rrl: {nama: "Rencana R-L", judul: "Rencana Rugi-Laba", o: "l", buat(d, D) {
       const y = D.y, v = D.v, real = [D.c.jasa, D.r.lain, D.r.atk, D.r.tak, D.r.beban, D.r.pajak];
       const a = real, b = [a[0], 0, 0, 0, rencanaPeng(D).total, v["rl.pajak_renc"]], c = [v["rl.jasa"], 0, 0, 0, v["rl.peng"], v["rl.pajak"]];
@@ -215,6 +309,8 @@
     }}
   };
 
+  LAP.saham = {nama: "Saham", judul: "Daftar Saham", o: "l", buat: cetakSahamBernomor};
+
   function buatPdf(kunci, D) {
     const {jsPDF} = window.jspdf, daftar = kunci === "semua" ? Object.keys(LAP) : [kunci];
     const d = new jsPDF({unit: "mm", format: [W, H], orientation: LAP[daftar[0]].o});
@@ -228,15 +324,23 @@
   document.head.appendChild(gaya);
   const kotak = document.createElement("div");
   kotak.className = "cf noprint";
-  kotak.innerHTML = "<b>Cetak PDF (kertas folio)</b><div>" + Object.entries(LAP).map(([x, q]) => `<button type="button" class="s" data-cf="${x}">${q.judul}</button>`).join("") + '<button type="button" class="p semua" data-cf="semua">Semua (8 laporan, 1 file)</button></div>';
+  kotak.innerHTML = "<b>Cetak PDF (kertas folio)</b><div>" + Object.entries(LAP).map(([x, q]) => `<button type="button" class="s" data-cf="${x}">${q.judul}</button>`).join("") + '<button type="button" class="p semua" data-cf="semua">Semua (10 laporan, 1 file)</button></div>';
   $("#lbox").before(kotak);
   kotak.onclick = async e => {
     const b = e.target.closest("[data-cf]"); if (!b || b.disabled) return;
     const teks = b.textContent; b.disabled = true; b.textContent = "Membuat PDF…";
     try {
       await pustaka();
-      const D = await data(), x = b.dataset.cf, d = buatPdf(x, D);
+      const D = await data(), x = b.dataset.cf;
+      if (x === "saham" || x === "semua") D.anggota = await bacaAnggota(D.y);
+      const d = buatPdf(x, D);
       d.save(`${x === "semua" ? "Laporan Lengkap" : LAP[x].nama} ${D.y}.pdf`);
+      const catatan = [];
+      if (x === "riil" || x === "semua") { const t = rencanaPeng(D, "rr").total; if (Math.abs(t - D.r.beban) > 1) catatan.push(`Jumlah Riil Pengeluaran (${num(t)}) berbeda dari "Pengeluaran tahun berjalan" di Isian laporan (${num(D.r.beban)}).`); }
+      if (D.anggota) { const A = hitungSaham(D, D.anggota.saldo, D.anggota.trx).A;
+        const beda = [["pokok", D.N.pok], ["wajib", D.N.w], ["khusus", D.N.k], ["sukarela", D.N.suk], ["sisa_pinjaman", D.N.psp]].filter(([f, n]) => Math.abs(A.reduce((t, a) => t + a.kini[f], 0) - n) > 1).map(q => q[0].replace("_", " "));
+        if (beda.length) catatan.push("Total Daftar Saham berbeda dari Neraca pada: " + beda.join(", ") + "."); }
+      if (catatan.length) msg("PDF dibuat. Periksa: " + catatan.join(" "), 1);
     } catch (err) { msg("Gagal membuat PDF: " + (err.message || err), 1); }
     b.disabled = false; b.textContent = teks;
   };
