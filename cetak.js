@@ -118,7 +118,7 @@
 
   /* ---- Hitungan bersama ---- */
   async function data() {
-    const y = +$("#ly").value || new Date().getFullYear(), u = +$("#lm").value || 0;
+    const y = +$("#ly").value || new Date().getFullYear(), bl = $("#lm").value, u = bl === "" ? 11 : +bl;   // bawaan: 31 Desember, seperti 2026.xlsm
     const [I, S] = await Promise.all([isianBaca(y), trxBaca(y)]);
     if (!Object.keys(I).some(x => /^[nxrl]\./.test(x))) throw new Error("Isian laporan tahun " + y + " belum ada.");
     return susun(y, u, I, S);

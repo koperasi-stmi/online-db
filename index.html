@@ -2414,7 +2414,7 @@ async function laporan() {
   try {
     const [I, S] = await Promise.all([isianBaca(y), trxBaca(y)]);
     LD = {tahun: y, I, S};
-    if ($("#lm").dataset.y != y) { const used = Object.keys(S).map(Number); $("#lm").value = used.length ? Math.max(...used) : 11; $("#lm").dataset.y = y; }
+    if ($("#lm").dataset.y != y) { $("#lm").value = 11; $("#lm").dataset.y = y; }
     laporanGambar();
   } catch (e) { box.innerHTML = ""; msg("Gagal memuat laporan: " + (e.message || e), 1); }
 }
