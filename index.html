@@ -2515,7 +2515,7 @@ function lapRender() {
     + (lapV && LAPW[lapV] ? LAPW[lapV] : `<p class="noprint lpn">Belum ada laporan yang ditampilkan. Pilih jenis laporan dari menu <b>Pilih laporan</b>.</p>`) + LAPPKG;
 }
 $("#lbox").onclick = e => { const b = e.target.closest("[data-lv],[data-lmenu]"); if (!b) return; if (b.dataset.lv !== undefined) { lapV = b.dataset.lv; lapMenu = false; } else lapMenu = !lapMenu; lapRender(); };
-$("#ly").onchange = laporan; $("#lm").onchange = laporanGambar; $("#lpr").onclick = () => window.print();
+$("#ly").onchange = laporan; $("#lm").onchange = laporanGambar;
 
 // ---- Isian laporan (angka tingkat koperasi) ----
 async function isianTampil() {

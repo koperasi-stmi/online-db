@@ -320,18 +320,18 @@
 
   /* ---- Tombol di tab Laporan ---- */
   const gaya = document.createElement("style");
-  gaya.textContent = ".cf{margin:10px 0 4px}.cf b{display:block;font-size:13px;margin-bottom:6px}.cf div{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}.cf button{margin:0!important;width:100%}.cf .semua{grid-column:1/-1}";
+  gaya.textContent = ".cf{margin:10px 0 4px}.cf b{display:block;font-size:13px;margin-bottom:6px}.cf div{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}.cf button{margin:0!important;width:100%}";
   document.head.appendChild(gaya);
   const kotak = document.createElement("div");
   kotak.className = "cf noprint";
-  kotak.innerHTML = "<b>Cetak PDF (kertas folio)</b><div>" + Object.entries(LAP).map(([x, q]) => `<button type="button" class="s" data-cf="${x}">${q.judul}</button>`).join("") + '<button type="button" class="p semua" data-cf="semua">Semua (10 laporan, 1 file)</button></div>';
+  kotak.innerHTML = "<b>Cetak PDF (kertas folio)</b><div>" + Object.entries(LAP).map(([x, q]) => `<button type="button" class="s" data-cf="${x}">${q.judul}</button>`).join("") + '</div>';
   $("#lbox").before(kotak);
-  kotak.onclick = async e => {
-    const b = e.target.closest("[data-cf]"); if (!b || b.disabled) return;
+  async function cetak(b, x) {
+    if (b.disabled) return;
     const teks = b.textContent; b.disabled = true; b.textContent = "Membuat PDF…";
     try {
       await pustaka();
-      const D = await data(), x = b.dataset.cf;
+      const D = await data();
       if (x === "saham" || x === "semua") D.anggota = await bacaAnggota(D.y);
       const d = buatPdf(x, D);
       d.save(`${x === "semua" ? "Laporan Lengkap" : LAP[x].nama} ${D.y}.pdf`);
@@ -343,6 +343,8 @@
       if (catatan.length) msg("PDF dibuat. Periksa: " + catatan.join(" "), 1);
     } catch (err) { msg("Gagal membuat PDF: " + (err.message || err), 1); }
     b.disabled = false; b.textContent = teks;
-  };
+  }
+  kotak.onclick = e => { const b = e.target.closest("[data-cf]"); if (b) cetak(b, b.dataset.cf); };
+  $("#lpr").onclick = e => cetak(e.currentTarget, "semua");   // Cetak paket laporan = 10 laporan, 1 file
   window.cetakFolio = {susun, buatPdf};
 })();
