@@ -38,29 +38,55 @@
   async function pustaka() {
     if (!window.jspdf) await muat("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
     if (!window.jspdf.jsPDF.API.autoTable) await muat("https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js");
+    if (!window.logoKop) window.logoKop = await fetch("logo-koperasi.png").then(r => r.ok ? r.blob() : Promise.reject()).then(b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); })).catch(() => null);
   }
+  /* ---- Gaya laporan akuntansi: satu jenis huruf, aksen biru tua, garis tipis, total bergaris ganda ---- */
+  const NAVY = [20, 45, 85], ABU = [175, 182, 194], MUDA = [228, 233, 242], SEKSI = [244, 246, 250];
   function judul(d, baris, y = 16) {
-    const x = d.internal.pageSize.getWidth() / 2;
-    baris.forEach((t, i) => { d.setFont("times", "bold"); d.setFontSize(i ? 12 : 16); d.text(t, x, y, {align: "center"}); y += i ? 5.2 : 6.5; });
-    return y;
+    const w = d.internal.pageSize.getWidth(), x = w / 2;
+    const org = baris.find(t => t.startsWith("KOPERASI")), lain = baris.filter(t => t !== org);
+    const per = lain.filter(t => t.startsWith("PER-")), nama = lain.filter(t => !t.startsWith("PER-"));
+    const tulis = (t, gaya, fs, warna, maju) => { d.setFont("helvetica", gaya); d.setFontSize(fs); d.setTextColor(...warna); d.text(t, x, y, {align: "center"}); y += maju; };
+    if (window.logoKop) d.addImage(window.logoKop, "PNG", 12, y - 5, 13.5, 17, "logo", "FAST");
+    if (org) tulis(org, "bold", 11, NAVY, 6.2);
+    nama.forEach((t, i) => tulis(t, "bold", nama.length > 1 ? 11.5 : 14, [0, 0, 0], i < nama.length - 1 ? 5 : 5.2));
+    per.forEach(t => tulis(t.replace(/PER-/g, "Per "), "normal", 9.5, [0, 0, 0], 4.2));
+    tulis("(Disajikan dalam Rupiah)", "italic", 8.5, [90, 90, 90], 2);
+    d.setDrawColor(...NAVY); d.setLineWidth(.8); d.line(12, y, w - 12, y); d.setLineWidth(.2); d.line(12, y + 1.1, w - 12, y + 1.1);
+    d.setTextColor(0); d.setDrawColor(0);
+    return y + 3.5;
   }
-  /* rows: array sel; baris boleh diberi gaya lewat row.g = "b" (tebal) */
+  /* rows: array sel; baris boleh diberi gaya lewat row.g = tebal, row.garis = total akhir.
+     opt.grid = garis penuh (tabel banyak kolom); opt.sekat = nomor kolom yang diberi garis pemisah kiri */
   function tabel(d, y, head, rows, kol, opt = {}) {
     const lebar = Object.values(kol).reduce((a, k) => a + k.cellWidth, 0), kiri = (d.internal.pageSize.getWidth() - lebar) / 2;
+    const akhirKol = Object.keys(kol).length - 1;
+    const teks = c => String(c && typeof c === "object" ? c.content ?? "" : c ?? "").trim();
+    const adaAngka = r => r.slice(1).some(c => /^\(?[\d][\d,.]*\)?$|^-$/.test(teks(c)));
     d.autoTable({
       startY: y, head, body: rows, theme: "plain", margin: {left: kiri, right: kiri, top: 14, bottom: 14}, tableWidth: lebar,
-      styles: {font: "helvetica", fontSize: opt.fs || 10, textColor: 0, cellPadding: opt.pad ?? {top: 1, bottom: 1, left: 1.5, right: 1.5}, lineColor: 0, lineWidth: opt.grid ? .2 : {left: .2, right: .2}, overflow: "linebreak"},
-      headStyles: {fontStyle: "bold", halign: "center", valign: "middle", lineWidth: .2},
+      styles: {font: "helvetica", fontSize: opt.fs || 10, textColor: 0, valign: "middle", cellPadding: opt.pad ?? {top: 1, bottom: 1, left: 1.5, right: 1.5}, lineColor: ABU, lineWidth: opt.grid ? .15 : {bottom: .1}, overflow: "linebreak"},
+      headStyles: {fontStyle: "bold", halign: "center", valign: "middle", fillColor: MUDA, textColor: NAVY, lineColor: opt.grid ? ABU : NAVY, lineWidth: opt.grid ? .2 : {top: .25, bottom: .25}},
       columnStyles: kol, rowPageBreak: "avoid",
       didParseCell: h => {
+        if (opt.sekat === h.column.index && !opt.grid && h.section === "body") h.cell.styles.lineWidth = {bottom: .1, left: .3};
         if (h.section !== "body") return;
+        const r = h.row.raw, st = h.cell.styles;
+        if (r.g) { st.fontStyle = "bold"; if (!r.garis) st.fillColor = SEKSI; }
+        if (opt.merah && /^\([\d,.]+\)$/.test(h.cell.text.join(""))) st.textColor = [185, 0, 0];
+        if (r.garis) st.fillColor = MUDA;
+      },
+      didDrawCell: h => {
+        const {x, y: cy, width: w, height: t} = h.cell, garis = (yy, tebal, warna) => { d.setDrawColor(...warna); d.setLineWidth(tebal); d.line(x, yy, x + w, yy); };
+        if (h.section === "head") { if (h.row.index === 0) garis(cy, .6, NAVY); if (h.row.index + h.cell.rowSpan === h.table.head.length) garis(cy + t, .45, NAVY); return; }
         const r = h.row.raw;
-        if (r.g) h.cell.styles.fontStyle = "bold";
-        if (opt.merah && /^\([\d,.]+\)$/.test(h.cell.text.join(""))) h.cell.styles.textColor = [200, 0, 0];
-        if (r.garis) h.cell.styles.lineWidth = {left: .2, right: .2, top: .35, bottom: .35};
-        if (h.row.index === rows.length - 1) h.cell.styles.lineWidth = {left: .2, right: .2, bottom: .35, top: r.garis ? .35 : 0};
+        if (r.garis) { garis(cy, .35, NAVY); garis(cy + t - .7, .2, NAVY); garis(cy + t, .35, NAVY); }
+        else if (r.g && adaAngka(r)) garis(cy, .25, NAVY);
+        else if (!opt.grid && h.column.index === akhirKol && teks(r[akhirKol]) && r.slice(0, akhirKol).every(c => !teks(c))) garis(cy, .3, [0, 0, 0]);   // jumlah per kelompok
+        if (h.row.index === rows.length - 1 && !r.garis) garis(cy + t, .45, NAVY);
       }
     });
+    d.setDrawColor(0); d.setTextColor(0);
     return d.lastAutoTable.finalY;
   }
   const B = (cells, o) => Object.assign(cells, o);
@@ -68,22 +94,26 @@
   const k = (cellWidth, o = {}) => ({cellWidth, ...o});
   function kaki(d, hal, th) {
     const w = d.internal.pageSize.getWidth(), h = d.internal.pageSize.getHeight();
-    d.setFont("helvetica", "normal"); d.setFontSize(8.5); d.setLineWidth(.3); d.line(15, h - 11, w - 15, h - 11);
-    d.text(hal[0] + " Koperasi Guru dan Karyawan SMK Islam 1 Blitar Tahun " + th, 15, h - 7);
-    d.text(String(hal[1]), w - 15, h - 7, {align: "right"});
+    d.setFont("helvetica", "normal"); d.setFontSize(8); d.setTextColor(90); d.setDrawColor(...NAVY); d.setLineWidth(.3); d.line(12, h - 11, w - 12, h - 11);
+    d.text(hal[0] + " Koperasi Guru dan Karyawan SMK Islam 1 Blitar Tahun " + th, 12, h - 7);
+    d.text("Halaman " + hal[1], w - 12, h - 7, {align: "right"});
+    d.setTextColor(0); d.setDrawColor(0);
   }
   function tandaTangan(d, y, D) {
     const w = d.internal.pageSize.getWidth(), h = d.internal.pageSize.getHeight();
     if (y + 46 > h - 12) { d.addPage(); y = 20; }
-    d.setFont("helvetica", "normal"); d.setFontSize(9.5);
+    d.setFont("helvetica", "normal"); d.setFontSize(9.5); d.setTextColor(0);
     d.text("Blitar, " + D.tglTtd, w * .72, y + 8, {align: "center"});
     d.text("Pengurus Koperasi Guru dan Karyawan SMK Islam 1 Blitar", w * .72, y + 13, {align: "center"});
     const lb = (w - 20) / 5;
     TTD.forEach(([jab, nama, key], i) => {
-      const x = 10 + lb * i + lb / 2;
-      d.text(jab, x, y + 20, {align: "center"});
-      d.text(String((key && D.I[key]) || nama), x, y + 42, {align: "center", maxWidth: lb - 1});
+      const x = 10 + lb * i + lb / 2, n = String((key && D.I[key]) || nama);
+      d.setFont("helvetica", "normal"); d.text(jab, x, y + 20, {align: "center"});
+      d.setFont("helvetica", "bold");
+      d.text(n, x, y + 41.5, {align: "center", maxWidth: lb - 1});
+      const pj = Math.min(d.getTextWidth(n), lb - 3); d.setDrawColor(0); d.setLineWidth(.2); d.line(x - pj / 2, y + 42.5, x + pj / 2, y + 42.5);
     });
+    d.setFont("helvetica", "normal");
   }
 
   /* ---- Hitungan bersama ---- */
@@ -194,7 +224,7 @@
     const tot = {kini: {}, simp: jml(a => a.simp), i: H_.si, k: H_.sk, j: jml(a => a.j), l: jml(a => a.l), shu: jml(a => a.shu), tat: jml(a => a.tat) + H_.tatPeng, terima: jml(a => a.terima) + H_.tatPeng};
     [...SIMP, "sisa_pinjaman"].forEach(f => tot.kini[f] = jml(a => a.kini[f]));
     rows.push(B(baris("", "JUMLAH", tot, ""), {g: 1, garis: 1}));
-    const y = judul(d, ["DAFTAR SIMPANAN, SISA PINJAMAN, JASA SIMPANAN, JASA PARTISIPASI,", "SISA HASIL USAHA (SHU) DAN TUNJANGAN AKHIR TAHUN (TAT)", `KOPERASI SMK ISLAM 1 BLITAR ${D.per}`], 13);
+    const y = judul(d, ["DAFTAR SIMPANAN, SISA PINJAMAN, JASA SIMPANAN, JASA PARTISIPASI,", "SISA HASIL USAHA (SHU) DAN TUNJANGAN AKHIR TAHUN (TAT)", "KOPERASI SMK ISLAM 1 BLITAR", D.per], 13);
     const lebar = [9, 47, 17, 19, 21, 19, 21, 22, 19, 17, 15, 17, 22, 19, 20, 12], kol = {};
     lebar.forEach((w, i) => kol[i] = k(w, i === 0 || i === 15 ? C : i === 1 ? {} : R));
     const akhir = tabel(d, y, [
@@ -233,7 +263,7 @@
       const cols = "CDEFGHIJKLMNOP".split("");
       const rows = D.n.R.map(w => [w.k, w.nm, ...cols.map(c => num(w[c]))]);
       rows.push(B(["", "J U M L A H", ...cols.map(c => num(D.n.tot[c]))], {g: 1, garis: 1}));
-      const y = judul(d, ["NERACA LAJUR " + NAMA, D.per], 13);
+      const y = judul(d, ["NERACA LAJUR", NAMA, D.per], 13);
       const kol = {0: k(10, C), 1: k(44)}; cols.forEach((c, i) => kol[i + 2] = k(19.3, R));
       const hd = ["Neraca Awal", "Neraca Perubahan", "Neraca Percobaan", "Neraca Sisa", "Neraca Adjustment", "Neraca Rugi/Laba", "Neraca Akhir"];
       const akhir = tabel(d, y, [["No", "Nama", ...hd.map(h => ({content: h, colSpan: 2}))], ["Perk.", "Perkiraan", ...cols.map((c, i) => i % 2 ? "K" : "D")]],
@@ -253,7 +283,7 @@
       rows.push(B(["TOTAL ASET", ...n2(q => al(q) + at(q)), "TOTAL KEWAJIBAN DAN EKUITAS", ...n2(q => kw(q) + eq(q))], {g: 1, garis: 1}));
       const y = judul(d, ["NERACA KOMPARATIF", NAMA, `PER-${D.des} DAN PER-${D.des0}`], 17);
       tabel(d, y + 1, [["ASET", D.des, D.des0, "KEWAJIBAN DAN EKUITAS", D.des, D.des0], ["", "Rp.", "Rp.", "", "Rp.", "Rp."]],
-        rows, {0: k(62), 1: k(39, R), 2: k(39, R), 3: k(80), 4: k(39, R), 5: k(39, R)}, {fs: 10.5});
+        rows, {0: k(62), 1: k(39, R), 2: k(39, R), 3: k(80), 4: k(39, R), 5: k(39, R)}, {sekat: 3, fs: 10.5});
       kaki(d, ["Laporan", 8], D.y);
     }},
     rl: {nama: "Rugi-Laba", judul: "Rugi-Laba", o: "l", buat(d, D) {
@@ -287,7 +317,7 @@
       rows.push(B([{content: "SALDO AWAL KAS DAN SETARA KAS", colSpan: 3}, num(P.kas)], {g: 1}));
       rows.push(B([{content: "SALDO AKHIR KAS DAN SETARA KAS", colSpan: 3}, num(P.kas + op + dana)], {g: 1, garis: 1}));
       const y = judul(d, ["ARUS KAS", NAMA, D.per], 18);
-      tabel(d, y + 2, [[{content: "URAIAN", colSpan: 2, rowSpan: 2}, {content: "TAHUN " + D.y, colSpan: 2}], ["Rp.", "Rp."]], rows, {0: k(11), 1: k(108), 2: k(35, R), 3: k(37, R)}, {fs: 11, pad: 1.3});
+      tabel(d, y + 2, [[{content: "URAIAN", colSpan: 2, rowSpan: 2}, {content: "TAHUN " + D.y, colSpan: 2}], ["Rp.", "Rp."]], rows, {0: k(11), 1: k(108), 2: k(35, R), 3: k(37, R)}, {fs: 10.5, pad: 1});
       kaki(d, ["Laporan", 10], D.y);
     }},
     ek: {nama: "Ekuitas", judul: "Perubahan Ekuitas", o: "p", buat(d, D) {
