@@ -2503,7 +2503,7 @@ function laporanGambar() {
     nr: sel("Neraca Komparatif", `Per akhir ${bn} ${y} dibanding akhir ${h0}`, nr), ak: sel("Arus Kas", `Per akhir ${bn} ${y}`, ar), ek: sel("Perubahan Ekuitas", `Per akhir ${bn} ${y}`, eqt),
     pk: sel("Pemeriksaan silang dengan Excel", "Hitungan dari transaksi database vs angka Excel", pk)};
   LAPWARN = warn;
-  LAPPKG = `<div class="pkg"><div class="cover"><h1>LAPORAN KEUANGAN</h1><p><b>KOPERASI GURU DAN KARYAWAN SMK ISLAM 1 BLITAR</b></p><p>Tahun Buku ${y}</p><p>Per akhir ${bn} ${y}</p><p style="margin-top:44px;font-size:14px">Isi: Perhitungan Hasil Usaha, Neraca, Arus Kas, Perubahan Ekuitas</p></div>`
+  LAPPKG = `<div class="pkg"><div class="cover"><h1>LAPORAN KEUANGAN</h1><p><b>KOPERASI GURU &amp; KARYAWAN STM ISLAM BLITAR</b></p><p>Tahun Buku ${y}</p><p>Per akhir ${bn} ${y}</p><p style="margin-top:44px;font-size:14px">Isi: Perhitungan Hasil Usaha, Neraca, Arus Kas, Perubahan Ekuitas</p></div>`
     + LW("Perhitungan Hasil Usaha (Rugi-Laba) Komparatif", `${h1} dibanding ${h0}`, rl) + LW("Neraca Komparatif", `Per akhir ${bn} ${y} dibanding akhir ${h0}`, noprint(nr)) + LW("Arus Kas", `Per akhir ${bn} ${y}`, ar) + LW("Perubahan Ekuitas", `Per akhir ${bn} ${y}`, eqt) + `</div>`;
   lapRender();
 }

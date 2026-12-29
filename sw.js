@@ -3,7 +3,7 @@
    Hanya berkas situs sendiri (halaman, logo, manifest): jaringan dulu supaya selalu terbaru,
    cadangan dari cache bila offline agar aplikasi tetap bisa terbuka (data tetap butuh internet).
    Naikkan VERSI setiap ada perubahan agar cache lama dibuang. */
-var VERSI = 'kop-v14';
+var VERSI = 'kop-v15';
 var INTI = ['./', 'index.html', 'cetak.js', 'manifest.webmanifest', 'logo-koperasi.png', 'logo/ikon-192.png', 'logo/ikon-512.png'];
 
 self.addEventListener('install', function (e) {

@@ -2,7 +2,7 @@
    Angka realisasi diambil dari database (transaksi + Isian laporan), sama dengan tab Laporan. */
 (function () {
   const W = 215, H = 330;
-  const NAMA = "KOPERASI GURU DAN KARYAWAN SMK ISLAM 1 BLITAR";
+  const NAMA = "KOPERASI GURU & KARYAWAN STM ISLAM BLITAR";
   const TTD = [["Pengawas 1", "Arwani Ma'ruf, S.Kom."], ["Pengawas 2", "Desinta Wulandari, S.Pd."], ["Ketua", "Erlianto Basuki, S.Pd.", "ttd.ketua"], ["Bendahara", "Fera Yesima", "ttd.bend"], ["Sekretaris", "Restu Kurniasari, S.Pd."]];
 
   /* ---- Angka rencana: bawaan dari sheet INPUT 2026, bisa diubah di tab Isian laporan ---- */
@@ -223,7 +223,7 @@
     const tot = {kini: {}, simp: jml(a => a.simp), i: H_.si, k: H_.sk, j: jml(a => a.j), l: jml(a => a.l), shu: jml(a => a.shu), tat: jml(a => a.tat) + H_.tatPeng, terima: jml(a => a.terima) + H_.tatPeng};
     [...SIMP, "sisa_pinjaman"].forEach(f => tot.kini[f] = jml(a => a.kini[f]));
     rows.push(B(baris("", "JUMLAH", tot, ""), {g: 1, garis: 1}));
-    const y = judul(d, ["DAFTAR SIMPANAN, SISA PINJAMAN, JASA SIMPANAN, JASA PARTISIPASI,", "SISA HASIL USAHA (SHU) DAN TUNJANGAN AKHIR TAHUN (TAT)", "KOPERASI SMK ISLAM 1 BLITAR", D.per], 13);
+    const y = judul(d, ["DAFTAR SIMPANAN, SISA PINJAMAN, JASA SIMPANAN, JASA PARTISIPASI,", "SISA HASIL USAHA (SHU) DAN TUNJANGAN AKHIR TAHUN (TAT)", NAMA, D.per], 13);
     const lebar = [9, 47, 17, 19, 21, 19, 21, 22, 19, 17, 15, 17, 22, 19, 20, 12], kol = {};
     lebar.forEach((w, i) => kol[i] = k(w, i === 0 || i === 15 ? C : i === 1 ? {} : R));
     const akhir = tabel(d, y, [
